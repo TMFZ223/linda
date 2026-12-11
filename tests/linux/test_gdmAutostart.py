@@ -5,7 +5,7 @@ from pathlib import Path
 import harness
 
 
-def test_preference_changes_only_when_requested(tmp_path: Path):
+def test_preferenceChangesOnlyWhenRequested(tmp_path: Path):
 	done = harness.runChild(
 		tmp_path,
 		"""
@@ -46,7 +46,7 @@ result = calls
 	]
 
 
-def test_handoff_requires_a_graphical_user_on_the_active_seat(tmp_path: Path):
+def test_HandoffRequiresAGraphicalUserOnTheActiveSeat(tmp_path: Path):
 	done = harness.runChild(
 		tmp_path,
 		r"""
