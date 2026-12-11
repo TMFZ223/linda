@@ -409,7 +409,7 @@ for label, protected in (("plain", False), ("password", True)):
 	assert value == {"plain": [], "password": ["*"]}, value
 
 
-def test_gdm_echoes_only_mask_for_focused_edit_without_keyboard(tmp_path: Path):
+def test_gdmEchoesOnlyMaskForFocusedEditWithoutKeyboard(tmp_path: Path):
 	value = _run(
 		tmp_path,
 		r"""
