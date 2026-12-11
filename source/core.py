@@ -963,6 +963,9 @@ def main():
 	def _doPostNvdaStartupAction():
 		log.debug("Notify of postNvdaStartup action")
 		postNvdaStartup.notify()
+		if session.isGdmGreeter():
+			# Translators: A short confirmation spoken when Linda starts at the login screen.
+			speech.speakMessage(_("GNOME login screen"))
 
 	queueHandler.queueFunction(queueHandler.eventQueue, _doPostNvdaStartupAction)
 
