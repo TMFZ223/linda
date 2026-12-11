@@ -288,6 +288,13 @@ print("; ".join(missing))
     configuration: {'LINDA': prefix / get_option('bindir') / 'linda'},
     install_dir: user_units,
   )
+  # Older GDM launches a private GNOME session with this autostart directory.
+  configure_file(
+    input: 'linux/gdm/linda-gdm.desktop.in',
+    output: 'linda-gdm.desktop',
+    configuration: {'LINDA': prefix / get_option('bindir') / 'linda'},
+    install_dir: get_option('datadir') / 'gdm' / 'greeter' / 'autostart',
+  )
   install_data('linux/gdm/50-linda.conf',
     install_dir: user_units / 'gnome-session@gnome-login.target.d',
   )

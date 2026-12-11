@@ -539,8 +539,8 @@ sway reads no autostart entries; there the line `exec linda` in sway's configura
 ### Starting Linda at the GNOME login screen
 
 Install Linda system-wide with Meson using `--prefix=/usr` and a system-wide Python 3.13 environment
-owned by the administrator. This feature uses the systemd user session of the GNOME Wayland greeter,
-PipeWire for speech, and polkit's `pkexec` command for changing the setting. In Linda's General settings, select **Start Linda at the GNOME login screen**
+owned by the administrator. This feature uses the GNOME Wayland greeter, PipeWire for speech, and
+polkit's `pkexec` command for changing the setting. In Linda's General settings, select **Start Linda at the GNOME login screen**
 and authenticate as an administrator. The setting is off by default and applies to the whole machine
 from the next GDM greeter session.
 

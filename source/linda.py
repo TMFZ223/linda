@@ -25,6 +25,8 @@ SESSION_REPORT_OPTION = "--session-report"
 #: As the only argument, asks the running copy to take the keyboard back, through
 #: linuxPlatform.controlSocket, instead of starting the screen reader.
 TAKE_KEYBOARD_OPTION = "--take-keyboard"
+#: Starts the isolated screen reader in a local GDM Wayland greeter.
+GDM_GREETER_OPTION = "--gdm-greeter"
 #: Options handled before NVDA's argument parser for Wine/Proton prefix setup and command execution.
 WINE_SETUP_OPTION = "--setup-wine"
 WINE_UNSETUP_OPTION = "--unsetup-wine"
@@ -196,6 +198,7 @@ def main() -> NoReturn:
 		controlSocket,
 		displayServer,
 		quitSignals,
+		session,
 		singleInstance,
 		synthDriverPaths,
 		testHooks,
@@ -223,7 +226,21 @@ def main() -> NoReturn:
 	# nvda.pyw refuses Windows versions older than 10 here. On Linux winVersion reports 0.0.0, and
 	# bootstrap.install() has already refused every platform but Linux.
 
-	(globalVars.appArgs, globalVars.unknownAppArgs) = getParser().parse_known_args()
+	if GDM_GREETER_OPTION in cliArgs:
+		from tempfile import TemporaryDirectory
+
+		from linuxPlatform import gdmAutostart
+
+		if cliArgs != [GDM_GREETER_OPTION]:
+			_fail(f"{GDM_GREETER_OPTION} takes no other argument")
+		if not (session.isGreeter() and displayServer.isWayland() and gdmAutostart.isEnabled()):
+			sys.exit(0)
+		# Keep the directory alive until this instance exits.
+		greeterConfig = TemporaryDirectory(prefix="linda-gdm-", dir=os.environ["XDG_RUNTIME_DIR"])
+		os.environ["LINDA_GDM_GREETER"] = "1"
+		cliArgs = ["--config-path", greeterConfig.name, "--secure", "--minimal", "--disable-addons"]
+
+	(globalVars.appArgs, globalVars.unknownAppArgs) = getParser().parse_known_args(cliArgs)
 	appArgs = globalVars.appArgs
 	installAddons, remoteUrls, globalVars.unknownAppArgs = _takeArguments(
 		appArgs, globalVars.unknownAppArgs, originalCwd
@@ -248,11 +265,7 @@ def main() -> NoReturn:
 		if given:
 			_fail(f"{option} uses NVDA's Windows installer, which Linux does not have")
 
-	from linuxPlatform import session
-
 	sessionKind = displayServer.kind()
-	if session.isGdmGreeter() and sessionKind != "wayland":
-		sys.exit(0)
 	instanceLocks: list[singleInstance.InstanceLock] = []
 	# The locks under the current name, beside which this copy can be asked to take the keyboard back.
 	ownLockPaths: list[str] = []
