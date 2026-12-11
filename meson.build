@@ -280,10 +280,33 @@ print("; ".join(missing))
     error('-Dopenevv_driver names @0@, which holds no openevv.py'.format(openevv))
   endif
 
+  gdm_helper = pkglibdir / 'linda-set-gdm-autostart'
+  user_units = prefix / 'lib' / 'systemd' / 'user'
+  configure_file(
+    input: 'linux/gdm/linda-gdm.service.in',
+    output: 'linda-gdm.service',
+    configuration: {'LINDA': prefix / get_option('bindir') / 'linda'},
+    install_dir: user_units,
+  )
+  install_data('linux/gdm/50-linda.conf',
+    install_dir: user_units / 'gnome-session@gnome-login.target.d',
+  )
+  install_data('linux/gdm/linda-set-gdm-autostart',
+    install_dir: pkglibdir,
+    install_mode: 'rwxr-xr-x',
+  )
+  configure_file(
+    input: 'linux/gdm/io.github.mudb0y.linda.gdm.policy.in',
+    output: 'io.github.mudb0y.linda.gdm.policy',
+    configuration: {'HELPER': gdm_helper},
+    install_dir: get_option('datadir') / 'polkit-1' / 'actions',
+  )
+
   install_paths = configure_file(
     input: 'linux/installPaths.py.in',
     output: 'installPaths.py',
     configuration: {
+      'GDM_HELPER': gdm_helper,
       'VBUF_LIB': pkglibdir / 'libnvdaVbuf.so',
       'VBUF_ENGINE': pkglibdir / 'libbre_vbuf.so',
       'PWSINK_LIB': pkglibdir / 'libpwsink.so',

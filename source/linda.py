@@ -248,7 +248,11 @@ def main() -> NoReturn:
 		if given:
 			_fail(f"{option} uses NVDA's Windows installer, which Linux does not have")
 
+	from linuxPlatform import session
+
 	sessionKind = displayServer.kind()
+	if session.isGdmGreeter() and sessionKind != "wayland":
+		sys.exit(0)
 	instanceLocks: list[singleInstance.InstanceLock] = []
 	# The locks under the current name, beside which this copy can be asked to take the keyboard back.
 	ownLockPaths: list[str] = []
@@ -327,8 +331,6 @@ def main() -> NoReturn:
 			_fail(f"cannot take {lock.path}: {e}")
 		if not isLockTaken:
 			_fail(f"another copy still holds {lock.path}")
-	from linuxPlatform import session
-
 	if session.greeterActiveForOtherUser():
 		_tell(
 			"another user's display manager greeter is active on seat0; "
@@ -363,9 +365,8 @@ def main() -> NoReturn:
 			appArgs.secure = True
 		appArgs.changeScreenReaderFlag = False
 		appArgs.minimal = True
-		# nvda.pyw gives the installed copy's systemConfig directory here, which holds the settings
-		# copied for the sign-in screen. Linux has nothing of the kind, so the copy on the login screen
-		# uses, and creates, its own user's configuration directory, and starts from upstream's defaults.
+		# The GDM service supplies a temporary config path. Other greeter launches use the greeter
+		# user's own configuration directory.
 	# Also only once the locks are held, as the copy being replaced could still have been writing the
 	# add-on store's cache. Secure mode writes nothing, and a directory given with -c keeps its caches.
 	if not appArgs.secure and xdg.isDefaultConfigDir(appArgs.configPath or xdg.userConfigDir()):

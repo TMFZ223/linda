@@ -1,0 +1,17 @@
+[Unit]
+Description=Linda screen reader for the GNOME login screen
+After=gnome-session-initialized.target
+PartOf=gnome-session@gnome-login.target
+RefuseManualStart=yes
+ConditionPathExists=/etc/linda-gdm-enabled
+ConditionEnvironment=XDG_SESSION_TYPE=wayland
+
+[Service]
+Type=exec
+Slice=session.slice
+TimeoutStopSec=5s
+Environment=LINDA_GDM_GREETER=1
+Environment=XDG_SESSION_CLASS=greeter
+RuntimeDirectory=linda-gdm
+RuntimeDirectoryMode=0700
+ExecStart="@LINDA@" --config-path "%t/linda-gdm" --secure --minimal --disable-addons

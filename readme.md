@@ -536,6 +536,20 @@ Exec=/home/YOU/.nix-profile/bin/linda
 
 sway reads no autostart entries; there the line `exec linda` in sway's configuration does the same.
 
+### Starting Linda at the GNOME login screen
+
+Install Linda system-wide with Meson using `--prefix=/usr` and a system-wide Python 3.13 environment
+owned by the administrator. This feature uses the systemd user session of the GNOME Wayland greeter,
+PipeWire for speech, and polkit's `pkexec` command for changing the setting. In Linda's General settings, select **Start Linda at the GNOME login screen**
+and authenticate as an administrator. The setting is off by default and applies to the whole machine
+from the next GDM greeter session.
+
+The greeter instance uses eSpeak NG and a temporary configuration in the greeter's runtime directory.
+It reads GNOME focus changes as you navigate with Tab and the arrow keys. It speaks a star for text
+inserted in an editable greeter field, including when a password is visible. The instance stops with
+the greeter session. **Start NVDA after I sign in** controls whether your personal instance starts
+after login, with your own speech settings and keyboard bindings.
+
 ## When something goes wrong
 
 * Linda went quiet or stopped answering: start it again. The new copy replaces the old one within a few seconds.

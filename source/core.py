@@ -675,6 +675,10 @@ def main():
 	import config
 
 	config.initialize()
+	from linuxPlatform import session
+
+	if session.isGdmGreeter():
+		config.conf["speech"]["synth"] = "espeak"
 	if config.conf["development"]["enableScratchpadDir"]:
 		log.info("Developer Scratchpad mode enabled")
 	if languageHandler.isLanguageForced():

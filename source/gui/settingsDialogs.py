@@ -878,7 +878,37 @@ class GeneralSettingsPanel(SettingsPanel):
 		settingsSizerHelper.addItem(self.startAfterLogonCheckBox)
 		self.bindHelpEvent("GeneralSettingsStartAfterLogOn", self.startAfterLogonCheckBox)
 
+		from linuxPlatform import gdmAutostart
+
+		# Translators: A system-wide setting for starting Linda before signing in to GNOME.
+		self.startAtGdmCheckBox = wx.CheckBox(self, label=_("Start Linda at the &GNOME login screen"))
+		self.startAtGdmCheckBox.SetValue(gdmAutostart.isEnabled())
+		self.startAtGdmCheckBox.Enable(not globalVars.appArgs.secure and gdmAutostart.isAvailable())
+		settingsSizerHelper.addItem(self.startAtGdmCheckBox)
+
 	def onSave(self):
+		from subprocess import SubprocessError
+
+		from linuxPlatform import gdmAutostart
+		from systemUtils import ExecAndPump
+
+		enableGdm = self.startAtGdmCheckBox.IsChecked()
+		if self.startAtGdmCheckBox.IsEnabled() and enableGdm != gdmAutostart.isEnabled():
+			dialog = wx.GetTopLevelParent(self)
+			try:
+				dialog.Disable()
+				try:
+					# Keep reading the desktop while the administrator authentication dialog is open.
+					ExecAndPump(gdmAutostart.setEnabled, enableGdm)
+				finally:
+					dialog.Enable()
+			except (OSError, SubprocessError) as error:
+				self._validationErrorMessageBox(
+					# Translators: An error shown when the attempt to change the GDM setting failed.
+					_("Could not change the GNOME login screen setting."),
+					self.startAtGdmCheckBox.GetLabelText(),
+				)
+				raise ValueError("GDM login screen setting could not be saved") from error
 		if (
 			not languageHandler.isLanguageForced()
 			or self.languageList.GetSelection() != len(self.languageNames) - 1
