@@ -65,6 +65,37 @@ def greeterActiveForOtherUser(
 	return greeterUid != currentUid
 
 
+def _greeterHandedOff(
+	seatsDir: str = "/run/systemd/seats",
+	sessionsDir: str = "/run/systemd/sessions",
+) -> bool:
+	"""Whether logind has switched seat0 to a signed-in graphical user."""
+	try:
+		sessionId = _systemdKeyValues(os.path.join(seatsDir, "seat0")).get("ACTIVE", "")
+		if not sessionId or "/" in sessionId:
+			return False
+		props = _systemdKeyValues(os.path.join(sessionsDir, sessionId))
+	except OSError:
+		return False
+	return props.get("CLASS") in ("user", "user-early") and props.get("TYPE") in ("wayland", "x11")
+
+
+def watchGdmHandoff() -> None:
+	"""Stop the reader when the user's desktop takes over, even if GDM keeps its greeter alive."""
+	import signal
+
+	from gi.repository import GLib
+
+	def check() -> bool:
+		if _greeterHandedOff():
+			os.kill(os.getpid(), signal.SIGTERM)
+			return GLib.SOURCE_REMOVE
+		return GLib.SOURCE_CONTINUE
+
+	if check():
+		GLib.timeout_add(150, check)
+
+
 def isBelowLockScreen(obj: object) -> bool:
 	"""Whether obj lies below the screen locker, so that NVDA must not present it while the session is
 	locked. utils.security asks this only while winAPI.sessionTracking reports the session locked.

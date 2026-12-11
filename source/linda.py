@@ -422,6 +422,8 @@ def main() -> NoReturn:
 		# Once NVDA can speak, so that a session manager waiting for it goes on as soon as it is up.
 		core.postNvdaStartup.register(sessionClient.start)
 		core.postNvdaStartup.register(systemdNotify.start)
+		if session.isGdmGreeter():
+			core.postNvdaStartup.register(session.watchGdmHandoff)
 		if installAddons:
 
 			def _installStartupAddons() -> None:
