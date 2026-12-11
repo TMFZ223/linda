@@ -155,7 +155,36 @@ def _takeArguments(appArgs, unknownArgs: list[str], cwd: str) -> tuple[list[str]
 	return installAddons, remoteUrls, remaining
 
 
+def _checkGdmRequest(arguments: list[str]) -> None:
+	from linuxPlatform import gdmAutostart
+
+	if arguments != [GDM_GREETER_OPTION]:
+		_fail(f"{GDM_GREETER_OPTION} takes no other argument")
+	if not gdmAutostart.isEnabled():
+		sys.exit(0)
+
+
+def _gdmArguments():
+	from tempfile import TemporaryDirectory
+
+	from linuxPlatform import displayServer, session
+	from linuxPlatform.gdmSupervisor import runtimeDirectory
+
+	if not (session.isGreeter() and displayServer.isWayland()):
+		sys.exit(0)
+	try:
+		config = TemporaryDirectory(prefix="linda-gdm-", dir=runtimeDirectory())
+	except OSError as error:
+		_fail(f"cannot create GDM configuration: {error}")
+	os.environ["LINDA_GDM_GREETER"] = "1"
+	return ["--config-path", config.name, "--secure", "--minimal", "--disable-addons"], config
+
+
 def main() -> NoReturn:
+	# Handle this first so it cannot be combined with any other entry point.
+	gdmGreeter = GDM_GREETER_OPTION in sys.argv[1:]
+	if gdmGreeter:
+		_checkGdmRequest(sys.argv[1:])
 	# Before NVDA's parser, which takes any argument it does not know and starts the screen reader anyway.
 	if sys.argv[1:2] == [SAY_COMMAND]:
 		_handOverToSay(sys.argv[2:])
@@ -226,19 +255,9 @@ def main() -> NoReturn:
 	# nvda.pyw refuses Windows versions older than 10 here. On Linux winVersion reports 0.0.0, and
 	# bootstrap.install() has already refused every platform but Linux.
 
-	if GDM_GREETER_OPTION in cliArgs:
-		from tempfile import TemporaryDirectory
-
-		from linuxPlatform import gdmAutostart
-
-		if cliArgs != [GDM_GREETER_OPTION]:
-			_fail(f"{GDM_GREETER_OPTION} takes no other argument")
-		if not (session.isGreeter() and displayServer.isWayland() and gdmAutostart.isEnabled()):
-			sys.exit(0)
-		# Keep the directory alive until this instance exits.
-		greeterConfig = TemporaryDirectory(prefix="linda-gdm-", dir=os.environ["XDG_RUNTIME_DIR"])
-		os.environ["LINDA_GDM_GREETER"] = "1"
-		cliArgs = ["--config-path", greeterConfig.name, "--secure", "--minimal", "--disable-addons"]
+	_greeterConfig = None
+	if gdmGreeter:
+		cliArgs, _greeterConfig = _gdmArguments()
 
 	(globalVars.appArgs, globalVars.unknownAppArgs) = getParser().parse_known_args(cliArgs)
 	appArgs = globalVars.appArgs
@@ -422,8 +441,6 @@ def main() -> NoReturn:
 		# Once NVDA can speak, so that a session manager waiting for it goes on as soon as it is up.
 		core.postNvdaStartup.register(sessionClient.start)
 		core.postNvdaStartup.register(systemdNotify.start)
-		if session.isGdmGreeter():
-			core.postNvdaStartup.register(session.watchGdmHandoff)
 		if installAddons:
 
 			def _installStartupAddons() -> None:

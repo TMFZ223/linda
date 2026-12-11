@@ -14,7 +14,7 @@ from linuxPlatform import gdmAutostart
 
 marker = Path.cwd() / "enabled"
 gdmAutostart._FLAG = marker
-gdmAutostart.gdmHelper = "/usr/lib/linda/linda-set-gdm-autostart"
+gdmAutostart.gdmHelper = "/usr/lib/linda-gdm/linda-set-gdm-autostart"
 calls = []
 
 
@@ -41,34 +41,145 @@ result = calls
 	)
 	assert done.error is None, done.error
 	assert done.value == [
-		["pkexec", "--disable-internal-agent", "/usr/lib/linda/linda-set-gdm-autostart", "enable"],
-		["pkexec", "--disable-internal-agent", "/usr/lib/linda/linda-set-gdm-autostart", "disable"],
+		["pkexec", "--disable-internal-agent", "/usr/lib/linda-gdm/linda-set-gdm-autostart", "enable"],
+		["pkexec", "--disable-internal-agent", "/usr/lib/linda-gdm/linda-set-gdm-autostart", "disable"],
 	]
 
 
-def test_HandoffRequiresAGraphicalUserOnTheActiveSeat(tmp_path: Path):
+def test_greeterArguments(tmp_path: Path):
 	done = harness.runChild(
 		tmp_path,
-		r"""
+		"""
+import os
+import sys
+import tempfile
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from linuxPlatform import session
+import linda
+from linuxPlatform import displayServer, gdmAutostart, session
+from argsParsing import getParser
 
 result = []
-with TemporaryDirectory() as directory:
-	seats = Path(directory) / "seats"
-	sessions = Path(directory) / "sessions"
-	seats.mkdir()
-	sessions.mkdir()
-	seat = seats / "seat0"
-	(sessions / "c1").write_text("CLASS=greeter\nTYPE=wayland\n")
-	(sessions / "c2").write_text("CLASS=user\nTYPE=tty\n")
-	(sessions / "c3").write_text("CLASS=user\nTYPE=wayland\n")
-	for active in ("c1", "c2", "c3", "missing"):
-		seat.write_text(f"ACTIVE={active}\n")
-		result.append(session._greeterHandedOff(seats, sessions))
+for args, enabled in ((["say", "--gdm-greeter"], True), (["--gdm-greeter"], False)):
+	sys.argv = ["linda", *args]
+	gdmAutostart.isEnabled = lambda: enabled
+	try:
+		linda.main()
+	except SystemExit as error:
+		result.append(error.code)
+
+session.isGreeter = lambda: True
+displayServer.isWayland = lambda: True
+os.environ.pop("XDG_RUNTIME_DIR", None)
+try:
+	linda._gdmArguments()
+except SystemExit as error:
+	result.append(error.code)
+
+with tempfile.TemporaryDirectory() as runtime:
+	os.environ["XDG_RUNTIME_DIR"] = runtime
+	argv, configuration = linda._gdmArguments()
+	options = getParser().parse_args(argv)
+	result.extend((
+		options.secure, options.minimal, options.disableAddons,
+		Path(options.configPath).parent == Path(runtime),
+		Path(options.configPath).stat().st_mode & 0o777,
+		os.environ["LINDA_GDM_GREETER"],
+	))
+	configuration.cleanup()
 """,
 		prepare="appDir",
 	)
 	assert done.error is None, done.error
-	assert done.value == [False, False, True, False]
+	assert done.value == [1, 0, 1, True, True, True, True, 0o700, "1"]
+
+
+def test_greeterMasksEditableObjectsAndDiscardsTextChangeData(tmp_path: Path):
+	done = harness.runChild(
+		tmp_path,
+		"""
+from types import SimpleNamespace
+import api  # Initialize NVDAObjects through its normal import order.
+import core
+from controlTypes import Role, State
+from linuxPlatform import session
+from linuxPlatform.atspi import handler
+from linuxPlatform.atspi.client import Node
+from NVDAObjects.AtSpi import AtSpi
+
+core.requestPump = lambda **kwargs: None
+handler._isPasswordText = lambda source: False
+node = Node(":1.5", "/field", None)
+field = SimpleNamespace(
+	role=Role.EDITABLETEXT, atspiRole="text", atspiStates={"editable"}, atspiAttributes={},
+)
+result = []
+for greeter in (True, False):
+	session.isGdmGreeter = lambda: greeter
+	handler._onEvent("object:text-changed:insert", node, 0, 1, "x")
+	result.append([State.PROTECTED in AtSpi._get_states(field), handler._queue.pop()[-1]])
+field.atspiRole = "password text"
+result.append(State.PROTECTED in AtSpi._get_states(field))
+""",
+	)
+	assert done.error is None, done.error
+	assert done.value == [[True, None], [False, "x"], True]
+
+
+def test_greeterRestartsAfterCrashAndReactivation(tmp_path: Path):
+	done = harness.runChild(
+		tmp_path,
+		"""
+from types import SimpleNamespace
+from linuxPlatform import gdmSupervisor as gdm
+
+events = []
+scheduled = []
+active = True
+
+
+class Reader:
+	def wait_async(self, cancellable, callback):
+		self.callback = callback
+
+	def wait_finish(self, result):
+		pass
+
+	def send_signal(self, number):
+		events.append("stop")
+
+
+def schedule(delay, callback, *args):
+	scheduled.append((callback, args))
+	return len(scheduled)
+
+
+def spawn(*args):
+	events.append("start")
+	return Reader()
+
+
+gdm.GLib = SimpleNamespace(
+	MainLoop=lambda: None, timeout_add=schedule, timeout_add_seconds=schedule, SOURCE_REMOVE=False,
+)
+gdm.Gio = SimpleNamespace(Subprocess=SimpleNamespace(new=spawn), SubprocessFlags=SimpleNamespace(NONE=0))
+gdm.gdmAutostart.isEnabled = lambda: True
+gdm._property = lambda session, property: active
+supervisor = gdm.Supervisor(SimpleNamespace(get_name_owner=lambda: "logind"), ["reader"])
+supervisor.update()
+supervisor.update()
+supervisor.reader.callback(supervisor.reader, None)
+callback, args = scheduled.pop()
+callback(*args)
+active = False
+supervisor.update()
+supervisor.reader.callback(supervisor.reader, None)
+callback, args = scheduled.pop()
+callback(*args)
+active = True
+supervisor.update()
+result = events
+""",
+		prepare="appDir",
+	)
+	assert done.error is None, done.error
+	assert done.value == ["start", "start", "stop", "start"]

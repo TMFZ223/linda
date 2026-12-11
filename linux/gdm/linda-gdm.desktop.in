@@ -1,5 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Linda screen reader
-Exec="@LINDA@" --gdm-greeter
-NoDisplay=true

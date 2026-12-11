@@ -1,14 +1,10 @@
 #!/bin/sh
 set -eu
 
-[ "$#" -eq 1 ] && [ "$(/usr/bin/id -u)" -eq 0 ] || exit 2
+[ "$#" -eq 1 ] || exit 2
 case "$1" in
-	enable)
-		umask 022
-		/usr/bin/touch /etc/linda-gdm-enabled
-		;;
-	disable)
-		/usr/bin/rm -f /etc/linda-gdm-enabled
+	enable|disable)
+		exec /usr/bin/python3 -ISB /usr/lib/linda-gdm/launch.py "--$1"
 		;;
 	*)
 		exit 2

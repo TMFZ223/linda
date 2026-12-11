@@ -8,7 +8,9 @@ ConditionEnvironment=XDG_SESSION_TYPE=wayland
 
 [Service]
 Type=exec
+Restart=on-failure
+RestartSec=2s
 Slice=session.slice
 TimeoutStopSec=5s
 Environment=XDG_SESSION_CLASS=greeter
-ExecStart="@LINDA@" --gdm-greeter
+ExecStart=/usr/bin/python3 -ISB /usr/lib/linda-gdm/launch.py
