@@ -538,17 +538,22 @@ sway reads no autostart entries; there the line `exec linda` in sway's configura
 
 ### Starting Linda at the GNOME login screen
 
-Install Linda system-wide with Meson using `--prefix=/usr` and a system-wide Python 3.13 environment
-owned by the administrator. This feature uses the GNOME Wayland greeter, PipeWire for speech, and
-polkit's `pkexec` command for changing the setting. In Linda's General settings, select **Start Linda at the GNOME login screen**
-and authenticate as an administrator. The setting is off by default and applies to the whole machine
-from the next GDM greeter session.
+Install Linda with Meson using `--prefix=/usr`, the standard `/usr/share` data directory, and a
+system-wide Python 3.13 environment. Polkit only reads the system action directory, so an install
+under `/usr/local` does not provide greeter integration. Linda checks the installed code, interpreter,
+dependencies and their paths for root ownership and group/world write permissions before enabling
+the feature and before starting it in GDM.
 
-The greeter instance uses eSpeak NG and a temporary configuration in the greeter's runtime directory.
-It reads GNOME focus changes as you navigate with Tab and the arrow keys. It speaks a star for text
-inserted in an editable greeter field, including when a password is visible. The instance stops with
-the greeter session. **Start NVDA after I sign in** controls whether your personal instance starts
-after login, with your own speech settings and keyboard bindings.
+In GNOME's desktop session, select **Start Linda at the GNOME login screen** in Linda's General
+settings and authenticate as an administrator. The preference is off by default and applies to
+the entire machine. The greeter uses eSpeak NG and a temporary configuration. The reader runs
+while the greeter has the seat and resumes when you return to it with **Switch User**. The personal
+autostart setting still controls Linda after sign-in.
+
+The greeter masks all editable text, including the username in **Not listed?**. GNOME can expose a
+revealed password as an ordinary editable field. The same mask covers that case without relying on
+the field's name, language or prior focus. GNOME handles keyboard navigation directly and Linda
+automatically restarts if the reader crashes.
 
 ## When something goes wrong
 

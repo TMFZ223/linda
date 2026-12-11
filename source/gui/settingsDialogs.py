@@ -880,11 +880,13 @@ class GeneralSettingsPanel(SettingsPanel):
 
 		from linuxPlatform import gdmAutostart
 
-		# Translators: A system-wide setting for starting Linda before signing in to GNOME.
-		self.startAtGdmCheckBox = wx.CheckBox(self, label=_("Start Linda at the &GNOME login screen"))
-		self.startAtGdmCheckBox.SetValue(gdmAutostart.isEnabled())
-		self.startAtGdmCheckBox.Enable(not globalVars.appArgs.secure and gdmAutostart.isAvailable())
-		settingsSizerHelper.addItem(self.startAtGdmCheckBox)
+		self.startAtGdmCheckBox = None
+		if not globalVars.appArgs.secure and gdmAutostart.isAvailable():
+			# Translators: A system-wide setting for starting Linda before signing in to GNOME.
+			self.startAtGdmCheckBox = wx.CheckBox(self, label=_("Start Linda at the &GNOME login screen"))
+			self.startAtGdmCheckBox.SetValue(gdmAutostart.isEnabled())
+			settingsSizerHelper.addItem(self.startAtGdmCheckBox)
+			self.bindHelpEvent("GeneralSettingsStartAtGdm", self.startAtGdmCheckBox)
 
 	def onSave(self):
 		from subprocess import SubprocessError
@@ -892,8 +894,10 @@ class GeneralSettingsPanel(SettingsPanel):
 		from linuxPlatform import gdmAutostart
 		from systemUtils import ExecAndPump
 
-		enableGdm = self.startAtGdmCheckBox.IsChecked()
-		if self.startAtGdmCheckBox.IsEnabled() and enableGdm != gdmAutostart.isEnabled():
+		if (
+			self.startAtGdmCheckBox is not None
+			and (enableGdm := self.startAtGdmCheckBox.IsChecked()) != gdmAutostart.isEnabled()
+		):
 			dialog = wx.GetTopLevelParent(self)
 			try:
 				dialog.Disable()
@@ -902,13 +906,14 @@ class GeneralSettingsPanel(SettingsPanel):
 					ExecAndPump(gdmAutostart.setEnabled, enableGdm)
 				finally:
 					dialog.Enable()
-			except (OSError, SubprocessError) as error:
-				self._validationErrorMessageBox(
+			except (OSError, SubprocessError):
+				self.startAtGdmCheckBox.SetValue(gdmAutostart.isEnabled())
+				wx.CallAfter(
+					gui.message.MessageDialog.alert,
 					# Translators: An error shown when the attempt to change the GDM setting failed.
 					_("Could not change the GNOME login screen setting."),
 					self.startAtGdmCheckBox.GetLabelText(),
 				)
-				raise ValueError("GDM login screen setting could not be saved") from error
 		if (
 			not languageHandler.isLanguageForced()
 			or self.languageList.GetSelection() != len(self.languageNames) - 1

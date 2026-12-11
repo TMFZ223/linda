@@ -183,3 +183,49 @@ result = events
 	)
 	assert done.error is None, done.error
 	assert done.value == ["start", "start", "stop", "start"]
+
+
+def test_cancelledAuthorizationKeepsOtherSettings(tmp_path: Path):
+	done = harness.runChild(
+		tmp_path,
+		"""
+from subprocess import CalledProcessError
+from types import SimpleNamespace
+import api  # Initialize NVDAObjects before the GUI modules.
+import config
+from gui import settingsDialogs
+from linuxPlatform import gdmAutostart
+import systemUtils
+import wx
+
+
+def cancel(*args):
+	raise CalledProcessError(126, ["pkexec"])
+
+
+messages = []
+checkbox = SimpleNamespace(checked=False)
+checkbox.IsChecked = lambda: checkbox.checked
+checkbox.SetValue = lambda value: setattr(checkbox, "checked", value)
+checkbox.GetLabelText = lambda: "Start Linda at the GNOME login screen"
+enabled = SimpleNamespace(IsEnabled=lambda: False)
+panel = SimpleNamespace(
+	startAtGdmCheckBox=checkbox,
+	languageList=SimpleNamespace(GetSelection=lambda: 0),
+	languageNames=[("Windows", "User default")],
+	saveOnExitCheckBox=SimpleNamespace(IsChecked=lambda: True),
+	askToExitCheckBox=SimpleNamespace(IsChecked=lambda: True),
+	playStartAndExitSoundsCheckBox=SimpleNamespace(IsChecked=lambda: False),
+	startAfterLogonCheckBox=enabled,
+)
+gdmAutostart.isEnabled = lambda: True
+systemUtils.ExecAndPump = cancel
+wx.GetTopLevelParent = lambda panel: SimpleNamespace(Disable=lambda: None, Enable=lambda: None)
+wx.CallAfter = lambda function, *args: messages.append(args)
+settingsDialogs.languageHandler.isLanguageForced = lambda: True
+settingsDialogs.GeneralSettingsPanel.onSave(panel)
+result = [checkbox.checked, config.conf["general"]["playStartAndExitSounds"], len(messages)]
+""",
+	)
+	assert done.error is None, done.error
+	assert done.value == [True, False, 1]
